@@ -346,6 +346,15 @@ describe('LLM client (OpenAI-compatible)', () => {
     assert.equal('response_format' in body, false);
   });
 
+  it('sends reasoning_effort only when configured (Gemini 2.5 thinking control)', async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    const fetchImpl = (async (_u: string, init: RequestInit) => (bodies.push(JSON.parse(String(init.body))), ok('x'))) as typeof fetch;
+    await createLlmClient({ ...cfg, reasoningEffort: 'none', fetchImpl }).complete([]);
+    await createLlmClient({ ...cfg, fetchImpl }).complete([]);
+    assert.equal(bodies[0]!.reasoning_effort, 'none');
+    assert.equal('reasoning_effort' in bodies[1]!, false);
+  });
+
   it('retries transient errors and then succeeds', async () => {
     let n = 0;
     const llm = createLlmClient({ ...cfg, fetchImpl: (async () => (++n < 2 ? new Response('{}', { status: 503 }) : ok('fine'))) as typeof fetch });

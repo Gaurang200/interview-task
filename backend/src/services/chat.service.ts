@@ -38,6 +38,8 @@ export interface LlmConfig {
   timeoutMs: number;
   /** Send response_format={type:"json_object"}. Disable for endpoints that reject it. */
   jsonMode: boolean;
+  /** Sent as `reasoning_effort` when set. Gemini 2.5 Flash: "none" disables thinking (thinking tokens count against max_tokens). */
+  reasoningEffort?: string;
   maxRetries?: number;
   fetchImpl?: typeof fetch;
 }
@@ -70,6 +72,7 @@ export function createLlmClient(cfg: LlmConfig): LlmClient {
               temperature: 0,
               max_tokens: cfg.maxTokens,
               ...(cfg.jsonMode && { response_format: { type: 'json_object' } }),
+              ...(cfg.reasoningEffort && { reasoning_effort: cfg.reasoningEffort }),
             }),
             signal: AbortSignal.timeout(cfg.timeoutMs),
           });

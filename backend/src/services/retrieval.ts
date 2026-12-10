@@ -36,6 +36,7 @@ export const llmClient = createLlmClient({
   maxTokens: env.LLM_MAX_TOKENS,
   timeoutMs: env.LLM_TIMEOUT_MS,
   jsonMode: env.LLM_JSON_MODE === 'true',
+  reasoningEffort: env.LLM_REASONING_EFFORT,
 });
 
 export const chatService = createChatService({

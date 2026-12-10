@@ -26,10 +26,12 @@ const envSchema = z.object({
   EMBEDDING_BATCH_SIZE: z.coerce.number().int().min(1).max(512).default(64),
   EMBEDDING_TIMEOUT_MS: z.coerce.number().int().positive().default(30000),
   SEARCH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
-  LLM_BASE_URL: z.string().url().default('https://api.openai.com/v1'),
+  LLM_BASE_URL: z.string().url().default('https://generativelanguage.googleapis.com/v1beta/openai'),
   LLM_API_KEY: z.string().optional(),
-  LLM_MODEL: z.string().optional(),
-  LLM_MAX_TOKENS: z.coerce.number().int().positive().default(1024),
+  LLM_MODEL: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).default('gemini-2.5-flash')),
+  LLM_MAX_TOKENS: z.coerce.number().int().positive().default(2048),
+  // Empty string means "don't send". Gemini 2.5 Flash accepts none|low|medium|high.
+  LLM_REASONING_EFFORT: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['none', 'minimal', 'low', 'medium', 'high']).optional()),
   LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(60000),
   LLM_JSON_MODE: z.enum(['true', 'false']).default('true'),
   // Empty string must mean "unset" (z.coerce would turn it into 0, silently enabling a floor).

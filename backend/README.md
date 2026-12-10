@@ -187,11 +187,27 @@ Defence in depth, each layer independently tested (mutation-checked: removing an
 
 ### LLM configuration
 
-All LLM code lives in `services/chat.service.ts` (an OpenAI-compatible `/chat/completions` client; works with OpenAI,
-Ollama, vLLM, ...). No model is assumed: set `LLM_API_KEY` and `LLM_MODEL`, otherwise chat returns
-`503 LLM_NOT_CONFIGURED`. Set `LLM_JSON_MODE=false` if your endpoint rejects `response_format`. The client sends
-`temperature: 0` and `max_tokens`; some newer OpenAI reasoning models require different parameter names and would
-need a small adjustment in `createLlmClient`.
+All LLM code lives in `services/chat.service.ts`. The default is **Gemini 2.5 Flash** (`gemini-2.5-flash`) through
+Google's OpenAI-compatible endpoint (`https://generativelanguage.googleapis.com/v1beta/openai`). Create a key at
+<https://aistudio.google.com/apikey> and set:
+
+```env
+LLM_API_KEY=<your Gemini API key>
+LLM_MODEL=gemini-2.5-flash
+LLM_REASONING_EFFORT=none
+```
+
+Without `LLM_API_KEY`, chat returns `503 LLM_NOT_CONFIGURED`. Notes:
+
+- **Thinking tokens**: Gemini 2.5 Flash can "think" before answering, and those hidden tokens count against
+  `max_tokens`. A thinking-heavy reply could exhaust the budget and truncate the JSON answer (reported as
+  `502 LLM_BAD_RESPONSE`). `LLM_REASONING_EFFORT=none` turns thinking off (supported on 2.5 Flash; not on 2.5 Pro);
+  `low|medium|high` re-enable it. Leave it empty to omit the parameter for providers that reject it.
+- **JSON mode**: `LLM_JSON_MODE=true` sends `response_format: json_object`. Set `false` if the endpoint rejects it
+  (the response parser also tolerates code fences and surrounding prose).
+- The same client works with any other OpenAI-compatible endpoint (OpenAI, Ollama, vLLM): change `LLM_BASE_URL`,
+  `LLM_MODEL`, and clear `LLM_REASONING_EFFORT`.
+- **Embeddings are configured separately** (`EMBEDDING_*`) and still default to an OpenAI endpoint.
 
 ### Pipeline
 
