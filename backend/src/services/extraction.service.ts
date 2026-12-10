@@ -7,6 +7,7 @@ import { ExtractionError } from '../utils/ExtractionError';
 import { logger } from '../utils/logger';
 import { resolveStoredPath } from '../utils/storage';
 import type { ListPagesQuery } from '../validators/document.validator';
+import { chunkService } from './chunk.service';
 import { pdfService } from './pdf.service';
 import { textService } from './text.service';
 
@@ -45,11 +46,13 @@ async function processDocument(doc: DocumentDoc): Promise<void> {
   const startedAt = Date.now();
   try {
     const summary = await runExtraction(doc);
+    // COMPLETED means text AND chunks are ready, so RAG never sees a half-processed document.
+    const chunkCount = await chunkService.generateForDocument(doc);
     await DocumentModel.updateOne(
       { _id: doc._id },
       {
         status: 'COMPLETED',
-        extraction: { ...summary, startedAt: new Date(startedAt), completedAt: new Date(), durationMs: Date.now() - startedAt },
+        extraction: { ...summary, chunkCount, startedAt: new Date(startedAt), completedAt: new Date(), durationMs: Date.now() - startedAt },
       },
     );
   } catch (err) {
@@ -57,6 +60,7 @@ async function processDocument(doc: DocumentDoc): Promise<void> {
     if (!known) logger.error(`Extraction crashed for document ${doc.id}`, err);
     // No partial text is kept for a failed extraction.
     await DocumentPage.deleteMany({ documentId: doc._id }).catch(() => undefined);
+    await chunkService.deleteForDocument(doc.userId, doc._id).catch(() => undefined);
     await DocumentModel.updateOne(
       { _id: doc._id },
       {
@@ -90,6 +94,7 @@ export const extractionService = {
       );
     }
     await DocumentPage.deleteMany({ documentId: doc._id }); // clear leftovers from earlier failed runs
+    await chunkService.deleteForDocument(doc.userId, doc._id);
     void processDocument(doc);
     return doc;
   },

@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { extractionService } from '../services/extraction.service';
+import { chunkService } from '../services/chunk.service';
 import { documentService } from '../services/document.service';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -44,4 +45,12 @@ export const listDocumentPages = asyncHandler(async (req: Request, res: Response
 export const getDocumentPage = asyncHandler(async (req: Request, res: Response) => {
   const page = await extractionService.getPage(userIdOf(req), String(req.params.id), Number(req.params.pageNumber));
   res.status(200).json({ success: true, data: { page } });
+});
+
+export const listDocumentChunks = asyncHandler(async (req: Request, res: Response) => {
+  const userId = userIdOf(req);
+  const id = String(req.params.id);
+  await documentService.getById(userId, id); // ownership check -> 404 for other users' documents
+  const data = await chunkService.list(userId, id, res.locals.query as ListPagesQuery);
+  res.status(200).json({ success: true, data });
 });

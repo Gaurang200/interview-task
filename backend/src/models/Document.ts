@@ -10,6 +10,7 @@ export interface IExtraction {
   pageCount?: number;
   charCount?: number;
   tableCount?: number;
+  chunkCount?: number;
   emptyPages?: number[];
   warnings?: string[];
   errorCode?: ExtractionErrorCode;
@@ -41,6 +42,7 @@ const extractionSchema = new Schema<IExtraction>(
     pageCount: Number,
     charCount: Number,
     tableCount: Number,
+    chunkCount: Number,
     emptyPages: [Number],
     warnings: [String],
     errorCode: String,

@@ -2,6 +2,7 @@ import fs from 'fs/promises';
 import { Types } from 'mongoose';
 import { DocumentModel, DocumentPage, type DocumentDoc } from '../models';
 import type { ListDocumentsQuery } from '../validators/document.validator';
+import { chunkService } from './chunk.service';
 import { AppError } from '../utils/AppError';
 import { removeStoredFile, resolveStoredPath } from '../utils/storage';
 
@@ -69,6 +70,7 @@ export const documentService = {
     const doc = await findOwned(userId, id);
     if (doc.status === 'PROCESSING') throw new AppError('Cannot delete a document while extraction is running', 409);
     await DocumentPage.deleteMany({ documentId: doc._id });
+    await chunkService.deleteForDocument(userId, doc._id);
     await doc.deleteOne();
     await removeStoredFile(doc.storedName);
   },

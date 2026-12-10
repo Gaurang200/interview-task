@@ -3,6 +3,7 @@ import {
   deleteDocument,
   extractDocument,
   getDocumentPage,
+  listDocumentChunks,
   listDocumentPages,
   getDocument,
   listDocuments,
@@ -24,6 +25,7 @@ router.get('/:id', validate(documentIdSchema), getDocument);
 router.post('/:id/extract', validate(documentIdSchema), extractDocument);
 router.get('/:id/pages', validate(listPagesSchema), listDocumentPages);
 router.get('/:id/pages/:pageNumber', validate(pageNumberSchema), getDocumentPage);
+router.get('/:id/chunks', validate(listPagesSchema), listDocumentChunks);
 router.delete('/:id', validate(documentIdSchema), deleteDocument);
 
 export default router;

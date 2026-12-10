@@ -9,9 +9,10 @@
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "rimraf dist && tsc -p tsconfig.json",
-    "typecheck": "tsc --noEmit",
-    "start": "NODE_ENV=production node dist/server.js"
+    "build": "rimraf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "start": "NODE_ENV=production node dist/server.js",
+    "test": "tsx --test \"src/**/*.test.ts\""
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
