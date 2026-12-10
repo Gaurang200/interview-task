@@ -1,3 +1,4 @@
+import path from 'path';
 import dotenv from 'dotenv';
 import { z } from 'zod';
 
@@ -11,6 +12,8 @@ const envSchema = z.object({
   JWT_EXPIRES_IN: z.string().default('1d'),
   BCRYPT_SALT_ROUNDS: z.coerce.number().int().min(10).max(15).default(12),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
+  UPLOAD_DIR: z.string().default('storage/documents'),
+  MAX_UPLOAD_MB: z.coerce.number().positive().default(20),
   CORS_ORIGINS: z.string().default('http://localhost:3000'),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
@@ -28,6 +31,8 @@ const raw = parsed.data;
 
 export const env = {
   ...raw,
+  uploadDir: path.resolve(process.cwd(), raw.UPLOAD_DIR),
+  maxUploadBytes: Math.floor(raw.MAX_UPLOAD_MB * 1024 * 1024),
   isProduction: raw.NODE_ENV === 'production',
   corsOrigins: raw.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean),
 } as const;

@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler } from 'express';
 import mongoose from 'mongoose';
+import multer from 'multer';
 import { ZodError } from 'zod';
 import { env } from '../config/env';
 import { AppError } from '../utils/AppError';
@@ -16,6 +17,14 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     statusCode = 400;
     message = 'Validation failed';
     details = err.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
+  } else if (err instanceof multer.MulterError) {
+    statusCode = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+    message =
+      err.code === 'LIMIT_FILE_SIZE'
+        ? `File too large. Maximum size is ${env.MAX_UPLOAD_MB} MB`
+        : err.code === 'LIMIT_UNEXPECTED_FILE'
+          ? 'Unexpected file field. Use the field name "file"'
+          : err.message;
   } else if (err instanceof mongoose.Error.ValidationError) {
     statusCode = 400;
     message = 'Validation failed';

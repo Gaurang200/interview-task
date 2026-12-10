@@ -1,0 +1,47 @@
+import { Schema, model, Types, type HydratedDocument } from 'mongoose';
+
+export const DOCUMENT_STATUSES = ['UPLOADED', 'PROCESSING', 'COMPLETED', 'FAILED'] as const;
+export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number];
+
+export interface IDocument {
+  userId: Types.ObjectId;
+  originalName: string;
+  storedName: string;
+  mimeType: string;
+  fileSize: number;
+  status: DocumentStatus;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type DocumentDoc = HydratedDocument<IDocument>;
+
+const documentSchema = new Schema<IDocument>(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    originalName: { type: String, required: true, trim: true, maxlength: 255 },
+    storedName: { type: String, required: true, unique: true },
+    mimeType: { type: String, required: true },
+    fileSize: { type: Number, required: true, min: 0 },
+    status: { type: String, enum: DOCUMENT_STATUSES, default: 'UPLOADED', required: true },
+    version: { type: Number, default: 1, min: 1 },
+  },
+  {
+    timestamps: true,
+    toJSON: {
+      transform: (_doc, ret: Record<string, unknown>) => {
+        ret.id = String(ret._id);
+        // Internal storage details are never exposed to clients.
+        delete ret._id;
+        delete ret.__v;
+        delete ret.storedName;
+        return ret;
+      },
+    },
+  },
+);
+
+documentSchema.index({ userId: 1, createdAt: -1 });
+
+export const DocumentModel = model<IDocument>('Document', documentSchema);
