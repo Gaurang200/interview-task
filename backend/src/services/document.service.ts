@@ -2,6 +2,8 @@ import fs from 'fs/promises';
 import { Types } from 'mongoose';
 import { DocumentModel, DocumentPage, type DocumentDoc } from '../models';
 import type { ListDocumentsQuery } from '../validators/document.validator';
+import { vectorService } from './retrieval';
+import { logger } from '../utils/logger';
 import { chunkService } from './chunk.service';
 import { AppError } from '../utils/AppError';
 import { removeStoredFile, resolveStoredPath } from '../utils/storage';
@@ -72,6 +74,8 @@ export const documentService = {
     await DocumentPage.deleteMany({ documentId: doc._id });
     await chunkService.deleteForDocument(userId, doc._id);
     await doc.deleteOne();
+    // MongoDB is authoritative: even if this fails, search validates against MongoDB so the document stays invisible.
+    await vectorService.deleteDocument(doc.id).catch((e: unknown) => logger.error(`Orphaned vectors for deleted document ${doc.id}`, e));
     await removeStoredFile(doc.storedName);
   },
 };

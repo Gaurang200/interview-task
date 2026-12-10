@@ -8,6 +8,7 @@ import { logger } from '../utils/logger';
 import { resolveStoredPath } from '../utils/storage';
 import type { ListPagesQuery } from '../validators/document.validator';
 import { chunkService } from './chunk.service';
+import { embeddingService, vectorService } from './retrieval';
 import { pdfService } from './pdf.service';
 import { textService } from './text.service';
 
@@ -41,6 +42,18 @@ async function runExtraction(doc: DocumentDoc): Promise<ExtractionSummary> {
   throw new ExtractionError('UNSUPPORTED_TYPE', `Unsupported file type: ${doc.mimeType}`);
 }
 
+/** Embed chunks into LanceDB. Failure fails the extraction: COMPLETED must imply "searchable". */
+async function indexVectors(doc: DocumentDoc): Promise<number> {
+  try {
+    return await vectorService.indexChunks(
+      { documentId: doc.id, userId: String(doc.userId), version: doc.version },
+      chunkService.streamForDocument(doc),
+    );
+  } catch (err) {
+    throw new ExtractionError('INDEXING_FAILED', `Embedding/indexing failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 /** Runs in the background; never throws. Persists the outcome on the document. */
 async function processDocument(doc: DocumentDoc): Promise<void> {
   const startedAt = Date.now();
@@ -48,11 +61,12 @@ async function processDocument(doc: DocumentDoc): Promise<void> {
     const summary = await runExtraction(doc);
     // COMPLETED means text AND chunks are ready, so RAG never sees a half-processed document.
     const chunkCount = await chunkService.generateForDocument(doc);
+    const vectorCount = await indexVectors(doc);
     await DocumentModel.updateOne(
       { _id: doc._id },
       {
         status: 'COMPLETED',
-        extraction: { ...summary, chunkCount, startedAt: new Date(startedAt), completedAt: new Date(), durationMs: Date.now() - startedAt },
+        extraction: { ...summary, chunkCount, vectorCount, embeddingModel: embeddingService.model, startedAt: new Date(startedAt), completedAt: new Date(), durationMs: Date.now() - startedAt },
       },
     );
   } catch (err) {
@@ -61,6 +75,7 @@ async function processDocument(doc: DocumentDoc): Promise<void> {
     // No partial text is kept for a failed extraction.
     await DocumentPage.deleteMany({ documentId: doc._id }).catch(() => undefined);
     await chunkService.deleteForDocument(doc.userId, doc._id).catch(() => undefined);
+    await vectorService.deleteDocument(doc.id).catch((e: unknown) => logger.warn(`Vector cleanup failed for ${doc.id}`, e));
     await DocumentModel.updateOne(
       { _id: doc._id },
       {
@@ -95,6 +110,7 @@ export const extractionService = {
     }
     await DocumentPage.deleteMany({ documentId: doc._id }); // clear leftovers from earlier failed runs
     await chunkService.deleteForDocument(doc.userId, doc._id);
+    await vectorService.deleteDocument(doc.id).catch((e: unknown) => logger.warn(`Vector cleanup failed for ${doc.id}`, e));
     void processDocument(doc);
     return doc;
   },

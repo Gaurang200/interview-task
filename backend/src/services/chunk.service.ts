@@ -3,6 +3,7 @@ import { Chunk, DocumentPage, type DocumentDoc } from '../models';
 import { AppError } from '../utils/AppError';
 import type { ListPagesQuery } from '../validators/document.validator';
 import { chunkPages } from './chunking.service';
+import type { IndexableChunk } from './vector.service';
 
 const INSERT_BATCH = 500;
 
@@ -26,6 +27,17 @@ export const chunkService = {
       );
     }
     return raw.length;
+  },
+
+  /** Stream a document's current-version chunks in order (Mongo is the source of truth for chunk text). */
+  async *streamForDocument(doc: DocumentDoc): AsyncGenerator<IndexableChunk> {
+    const cursor = Chunk.find({ documentId: doc._id, userId: doc.userId, documentVersion: doc.version })
+      .sort({ chunkIndex: 1 })
+      .lean()
+      .cursor();
+    for await (const c of cursor) {
+      yield { chunkId: String(c._id), chunkIndex: c.chunkIndex, pageNumber: c.pageNumber, pageEnd: c.pageEnd, content: c.text };
+    }
   },
 
   async deleteForDocument(userId: Types.ObjectId, documentId: Types.ObjectId): Promise<void> {

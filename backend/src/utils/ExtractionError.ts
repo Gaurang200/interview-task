@@ -7,6 +7,7 @@ export type ExtractionErrorCode =
   | 'TIMEOUT'
   | 'FILE_MISSING'
   | 'UNSUPPORTED_TYPE'
+  | 'INDEXING_FAILED'
   | 'INTERRUPTED'
   | 'INTERNAL_ERROR';
 

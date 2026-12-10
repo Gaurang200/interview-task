@@ -1,10 +1,11 @@
 import type { Request, Response } from 'express';
 import { extractionService } from '../services/extraction.service';
+import { vectorService } from '../services/retrieval';
 import { chunkService } from '../services/chunk.service';
 import { documentService } from '../services/document.service';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
-import type { ListDocumentsQuery, ListPagesQuery } from '../validators/document.validator';
+import type { ListDocumentsQuery, ListPagesQuery, SearchBody } from '../validators/document.validator';
 
 const userIdOf = (req: Request) => {
   if (!req.user) throw new AppError('Authentication required', 401);
@@ -53,4 +54,11 @@ export const listDocumentChunks = asyncHandler(async (req: Request, res: Respons
   await documentService.getById(userId, id); // ownership check -> 404 for other users' documents
   const data = await chunkService.list(userId, id, res.locals.query as ListPagesQuery);
   res.status(200).json({ success: true, data });
+});
+
+export const searchDocuments = asyncHandler(async (req: Request, res: Response) => {
+  const { query, documentIds } = req.body as SearchBody;
+  // Identity comes exclusively from the authenticated user, never from the request body.
+  const results = await vectorService.search(String(userIdOf(req)), query, { documentIds });
+  res.status(200).json({ success: true, data: { results } });
 });

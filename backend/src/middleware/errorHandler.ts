@@ -10,9 +10,10 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   let statusCode = 500;
   let message = 'Internal server error';
   let details: unknown;
+  let code: string | undefined;
 
   if (err instanceof AppError) {
-    ({ statusCode, message, details } = err);
+    ({ statusCode, message, details, code } = err);
   } else if (err instanceof ZodError) {
     statusCode = 400;
     message = 'Validation failed';
@@ -43,8 +44,10 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     success: false,
     error: {
       message,
+      ...(code && { code }),
       ...(details !== undefined && { details }),
-      ...(!env.isProduction && statusCode >= 500 && err instanceof Error && { stack: err.stack }),
+      // Stack traces only for unexpected errors in development; expected AppErrors (e.g. 503s) never carry one.
+      ...(!env.isProduction && statusCode >= 500 && !(err instanceof AppError) && err instanceof Error && { stack: err.stack }),
     },
   });
 };

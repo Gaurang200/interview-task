@@ -5,20 +5,23 @@ import {
   getDocumentPage,
   listDocumentChunks,
   listDocumentPages,
+  searchDocuments,
   getDocument,
   listDocuments,
   uploadDocument,
 } from '../controllers/document.controller';
 import { authenticate } from '../middleware/authenticate';
 import { uploadSingleFile } from '../middleware/upload';
+import { searchRateLimiter } from '../middleware/rateLimiter';
 import { validate } from '../middleware/validate';
-import { documentIdSchema, listDocumentsSchema, listPagesSchema, pageNumberSchema } from '../validators/document.validator';
+import { documentIdSchema, listDocumentsSchema, listPagesSchema, pageNumberSchema, searchSchema } from '../validators/document.validator';
 
 const router = Router();
 
 // Authenticate first so unauthenticated requests never write to disk.
 router.use(authenticate);
 
+router.post('/search', searchRateLimiter, validate(searchSchema), searchDocuments);
 router.post('/upload', uploadSingleFile, uploadDocument);
 router.get('/', validate(listDocumentsSchema), listDocuments);
 router.get('/:id', validate(documentIdSchema), getDocument);

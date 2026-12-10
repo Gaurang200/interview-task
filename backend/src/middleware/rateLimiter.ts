@@ -17,3 +17,12 @@ export const authRateLimiter = rateLimit({
   legacyHeaders: false,
   message: { success: false, error: { message: 'Too many attempts, please try again later.' } },
 });
+
+// Each search triggers a paid embedding call, so it gets its own per-minute limiter.
+export const searchRateLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: env.SEARCH_RATE_LIMIT_MAX,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { success: false, error: { message: 'Too many searches, please slow down.' } },
+});
