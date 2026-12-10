@@ -239,7 +239,7 @@ export function createChatService(deps: ChatServiceDeps) {
       let pageNumber = source.pageNumber;
       let pageEnd = source.pageEnd;
       if (source.pageEnd > source.pageNumber) {
-        const pages = await store.pageTexts(userId, source.documentId, source.pageNumber, source.pageEnd);
+        const pages = await store.pageTexts(userId, source.documentId, source.documentVersion, source.pageNumber, source.pageEnd);
         const hit = pages.find((p) => norm(p.text).includes(q));
         if (hit) pageNumber = pageEnd = hit.pageNumber;
       }

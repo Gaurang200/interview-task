@@ -20,10 +20,11 @@ export const mongoChatStore: ChatStore = {
     return rows.reverse().map((m) => ({ role: m.role, content: m.content }));
   },
 
-  async pageTexts(userId, documentId, from, to) {
+  async pageTexts(userId, documentId, version, from, to) {
     const pages = await DocumentPage.find({
       documentId: oid(documentId),
       userId: oid(userId),
+      version,
       pageNumber: { $gte: from, $lte: to },
     })
       .sort({ pageNumber: 1 })

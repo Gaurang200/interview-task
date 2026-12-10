@@ -195,21 +195,37 @@ describe('user isolation', () => {
 });
 
 describe('document versions', () => {
-  it('indexing a new version replaces older versions and only the active one is returned', async () => {
+  it('indexing a new version leaves the previous version intact (it must stay searchable until activation)', async () => {
     const ctx = make();
     const user = newId();
     const doc = ctx.documents.add(user, 'v.pdf', 1);
     const target = { documentId: doc.documentId, userId: user };
     await ctx.service.indexChunks({ ...target, version: 1 }, chunksOf(['obsolete clause text']));
-    doc.version = 2;
     await ctx.service.indexChunks({ ...target, version: 2 }, chunksOf(['current clause text']));
 
-    const results = await ctx.service.search(user, 'clause text');
-    assert.equal(results.length, 1);
-    assert.equal(results[0]!.documentVersion, 2);
-    assert.match(results[0]!.content, /current/);
+    // MongoDB still says v1 is active: v1 must be served, v2 must be invisible (never mixed).
+    let results = await ctx.service.search(user, 'clause text');
+    assert.deepEqual(results.map((r) => [r.documentVersion, /obsolete/.test(r.content)]), [[1, true]]);
+
+    // After activation of v2 the active version flips and only v2 is returned.
+    doc.version = 2;
+    results = await ctx.service.search(user, 'clause text');
+    assert.deepEqual(results.map((r) => [r.documentVersion, /current/.test(r.content)]), [[2, true]]);
+  });
+
+  it('deleteVersionsBelow removes only older versions; deleteVersion removes exactly one', async () => {
+    const ctx = make();
+    const user = newId();
+    const doc = ctx.documents.add(user, 'v.pdf', 3);
+    const target = { documentId: doc.documentId, userId: user };
+    for (const v of [1, 2, 3, 4]) await ctx.service.indexChunks({ ...target, version: v }, chunksOf([`text of version ${v}`]));
     const table = (await ctx.store.getTable())!;
-    assert.equal(await table.countRows(`documentVersion = 1`), 0, 'stale version rows are cleaned up');
+    await ctx.service.deleteVersionsBelow(doc.documentId, 3);
+    assert.equal(await table.countRows('documentVersion < 3'), 0);
+    assert.equal(await table.countRows('documentVersion >= 3'), 2, 'v3 and the newer in-progress v4 are untouched');
+    await ctx.service.deleteVersion(doc.documentId, 4);
+    assert.equal(await table.countRows('documentVersion = 4'), 0);
+    assert.equal(await table.countRows('documentVersion = 3'), 1);
   });
 
   it('excludes old-version vectors at query time even if they were never cleaned up', async () => {

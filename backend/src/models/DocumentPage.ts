@@ -3,6 +3,7 @@ import { Schema, model, Types } from 'mongoose';
 export interface IDocumentPage {
   documentId: Types.ObjectId;
   userId: Types.ObjectId;
+  version: number;
   pageNumber: number;
   text: string;
   tables: string[][][];
@@ -14,6 +15,7 @@ const documentPageSchema = new Schema<IDocumentPage>(
   {
     documentId: { type: Schema.Types.ObjectId, ref: 'Document', required: true },
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    version: { type: Number, required: true, min: 1 },
     pageNumber: { type: Number, required: true, min: 1 },
     text: { type: String, default: '' },
     tables: { type: Schema.Types.Mixed, default: [] },
@@ -31,6 +33,7 @@ const documentPageSchema = new Schema<IDocumentPage>(
   },
 );
 
-documentPageSchema.index({ documentId: 1, pageNumber: 1 }, { unique: true });
+// Pages belong to one version, so two versions of a document can coexist without colliding.
+documentPageSchema.index({ documentId: 1, version: 1, pageNumber: 1 }, { unique: true });
 
 export const DocumentPage = model<IDocumentPage>('DocumentPage', documentPageSchema);

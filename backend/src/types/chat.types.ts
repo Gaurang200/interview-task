@@ -56,8 +56,8 @@ export interface StoredMessage {
 export interface ChatStore {
   conversationExists(userId: string, conversationId: string): Promise<boolean>;
   recentMessages(userId: string, conversationId: string, limit: number): Promise<StoredMessage[]>;
-  /** Text of pages [from..to] of a document owned by userId, used to pin a citation to an exact page. */
-  pageTexts(userId: string, documentId: string, from: number, to: number): Promise<Array<{ pageNumber: number; text: string }>>;
+  /** Text of pages [from..to] of ONE version of a document owned by userId, used to pin a citation to an exact page. */
+  pageTexts(userId: string, documentId: string, version: number, from: number, to: number): Promise<Array<{ pageNumber: number; text: string }>>;
   /** Creates the conversation when conversationId is undefined, then stores the question and answer. */
   saveExchange(input: {
     userId: string;

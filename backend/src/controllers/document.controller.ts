@@ -1,8 +1,5 @@
 import type { Request, Response } from 'express';
-import { extractionService } from '../services/extraction.service';
-import { vectorService } from '../services/retrieval';
-import { chunkService } from '../services/chunk.service';
-import { documentService } from '../services/document.service';
+import { documentService, extractionService, vectorService } from '../services/container';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
 import type { ListDocumentsQuery, ListPagesQuery, SearchBody } from '../validators/document.validator';
@@ -28,14 +25,21 @@ export const getDocument = asyncHandler(async (req: Request, res: Response) => {
   res.status(200).json({ success: true, data: { document } });
 });
 
-export const deleteDocument = asyncHandler(async (req: Request, res: Response) => {
-  await documentService.delete(userIdOf(req), String(req.params.id));
-  res.status(200).json({ success: true, message: 'Document deleted' });
+export const uploadDocumentVersion = asyncHandler(async (req: Request, res: Response) => {
+  const data = await documentService.uploadVersion(userIdOf(req), String(req.params.id), req.file);
+  res.status(201).json({ success: true, message: 'New version uploaded', data });
+});
+
+export const listDocumentVersions = asyncHandler(async (req: Request, res: Response) => {
+  const versions = await documentService.listVersions(userIdOf(req), String(req.params.id));
+  res.status(200).json({ success: true, data: { versions } });
 });
 
 export const extractDocument = asyncHandler(async (req: Request, res: Response) => {
-  const document = await extractionService.start(userIdOf(req), String(req.params.id));
-  res.status(202).json({ success: true, message: 'Extraction started', data: { document } });
+  const userId = userIdOf(req);
+  await extractionService.start(userId, String(req.params.id));
+  const document = await documentService.getById(userId, String(req.params.id));
+  res.status(202).json({ success: true, message: 'Processing started', data: { document } });
 });
 
 export const listDocumentPages = asyncHandler(async (req: Request, res: Response) => {
@@ -49,11 +53,13 @@ export const getDocumentPage = asyncHandler(async (req: Request, res: Response) 
 });
 
 export const listDocumentChunks = asyncHandler(async (req: Request, res: Response) => {
-  const userId = userIdOf(req);
-  const id = String(req.params.id);
-  await documentService.getById(userId, id); // ownership check -> 404 for other users' documents
-  const data = await chunkService.list(userId, id, res.locals.query as ListPagesQuery);
+  const data = await extractionService.listChunks(userIdOf(req), String(req.params.id), res.locals.query as ListPagesQuery);
   res.status(200).json({ success: true, data });
+});
+
+export const deleteDocument = asyncHandler(async (req: Request, res: Response) => {
+  const { cleanup } = await documentService.delete(userIdOf(req), String(req.params.id));
+  res.status(200).json({ success: true, message: 'Document deleted', data: { cleanup } });
 });
 
 export const searchDocuments = asyncHandler(async (req: Request, res: Response) => {

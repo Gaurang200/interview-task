@@ -52,7 +52,7 @@ export class MemoryChatStore implements ChatStore {
       .slice(-limit)
       .map(({ role, content }) => ({ role, content }));
   }
-  async pageTexts(userId: string, documentId: string, from: number, to: number) {
+  async pageTexts(userId: string, documentId: string, _version: number, from: number, to: number) {
     return (this.pages.get(`${userId}:${documentId}`) ?? []).filter((p) => p.pageNumber >= from && p.pageNumber <= to);
   }
   async saveExchange(i: { userId: string; conversationId?: string; question: string; answer: string; citations: Citation[]; grounded: boolean; model: string }) {

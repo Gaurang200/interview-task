@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { chatService } from '../services/retrieval';
+import { chatService } from '../services/container';
 import type { AskBody } from '../validators/chat.validator';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';

@@ -1,7 +1,11 @@
-/** Composition root for the retrieval stack: wires config + embedder + LanceDB + MongoDB lookup. */
+/** Composition root: wires config, embedder, LanceDB, MongoDB and every service together (the only env-aware module). */
 import { createLanceStore } from '../config/lancedb';
 import { env } from '../config/env';
 import { createChatService, createLlmClient } from './chat.service';
+import { createDocumentService } from './document.service';
+import { createExtractionService } from './extraction.service';
+import { createMaintenanceService } from './maintenance.service';
+import { createVersionDataPurger } from './versionData';
 import { mongoChatStore } from './chat.store';
 import { createEmbeddingService } from './embedding.service';
 import { mongoDocumentLookup } from './searchableDocuments';
@@ -45,4 +49,24 @@ export const chatService = createChatService({
   retrieve: (userId, question, options) => vectorService.search(userId, question, options),
   historyMessages: env.CHAT_HISTORY_MESSAGES,
   minScore: env.CHAT_MIN_SCORE,
+});
+
+export const versionDataPurger = createVersionDataPurger(vectorService);
+
+export const documentService = createDocumentService({
+  purger: versionDataPurger,
+  maxVersions: env.MAX_DOCUMENT_VERSIONS,
+});
+
+export const extractionService = createExtractionService({
+  vector: vectorService,
+  purger: versionDataPurger,
+  embeddingModel: embeddingService.model,
+});
+
+export const maintenanceService = createMaintenanceService({
+  documents: documentService,
+  extraction: extractionService,
+  orphanGraceMs: env.ORPHAN_FILE_GRACE_MS,
+  staleProcessingMs: env.PROCESSING_STALE_MS,
 });

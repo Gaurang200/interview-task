@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { Chunk, DocumentPage, type DocumentDoc } from '../models';
+import { Chunk, DocumentPage, type DocumentVersionDoc } from '../models';
 import { AppError } from '../utils/AppError';
 import type { ListPagesQuery } from '../validators/document.validator';
 import { chunkPages } from './chunking.service';
@@ -9,14 +9,15 @@ const INSERT_BATCH = 500;
 
 export const chunkService = {
   /**
-   * (Re)build chunks for the document's current version from its extracted pages.
-   * userId always comes from the owning document, never from caller input or page rows.
+   * (Re)build chunks for ONE version from that version's extracted pages. Idempotent: existing chunks of the
+   * same (document, version) are replaced; other versions are never read or modified.
+   * userId always comes from the owning version record, never from caller input.
    */
-  async generateForDocument(doc: DocumentDoc): Promise<number> {
-    const { _id: documentId, userId, version } = doc;
-    const pages = await DocumentPage.find({ documentId, userId }).sort({ pageNumber: 1 }).lean();
+  async generateForVersion(ver: DocumentVersionDoc): Promise<number> {
+    const { documentId, userId, version } = ver;
+    const pages = await DocumentPage.find({ documentId, userId, version }).sort({ pageNumber: 1 }).lean();
     if (pages.some((p) => !p.userId.equals(userId))) {
-      throw new Error(`Page ownership mismatch for document ${doc.id}`); // defence in depth
+      throw new Error(`Page ownership mismatch for document ${String(documentId)}`); // defence in depth
     }
 
     const raw = chunkPages(pages);
@@ -29,9 +30,9 @@ export const chunkService = {
     return raw.length;
   },
 
-  /** Stream a document's current-version chunks in order (Mongo is the source of truth for chunk text). */
-  async *streamForDocument(doc: DocumentDoc): AsyncGenerator<IndexableChunk> {
-    const cursor = Chunk.find({ documentId: doc._id, userId: doc.userId, documentVersion: doc.version })
+  /** Stream one version's chunks in order (Mongo is the source of truth for chunk text). */
+  async *streamForVersion(ver: DocumentVersionDoc): AsyncGenerator<IndexableChunk> {
+    const cursor = Chunk.find({ documentId: ver.documentId, userId: ver.userId, documentVersion: ver.version })
       .sort({ chunkIndex: 1 })
       .lean()
       .cursor();
@@ -40,15 +41,11 @@ export const chunkService = {
     }
   },
 
-  async deleteForDocument(userId: Types.ObjectId, documentId: Types.ObjectId): Promise<void> {
-    await Chunk.deleteMany({ documentId, userId });
-  },
-
-  async list(userId: Types.ObjectId, documentId: string, { page, limit }: ListPagesQuery) {
-    const filter = { documentId, userId };
+  async list(userId: Types.ObjectId, documentId: string, version: number, { page, limit }: ListPagesQuery) {
+    const filter = { documentId, userId, documentVersion: version };
     const [items, total] = await Promise.all([
       Chunk.find(filter)
-        .sort({ documentVersion: -1, chunkIndex: 1 })
+        .sort({ chunkIndex: 1 })
         .skip((page - 1) * limit)
         .limit(limit),
       Chunk.countDocuments(filter),

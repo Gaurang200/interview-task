@@ -92,8 +92,8 @@ export function createVectorService(deps: VectorServiceDeps) {
     /**
      * Embed and store a document's chunks. Idempotent: re-running replaces the same (document, version) rows.
      * Vectors are written only after their batch embedded successfully; on any failure every row written for
-     * this version is removed, so a partial index is never left behind. Rows of older versions are dropped
-     * only after the new version is fully written.
+     * this version is removed, so a partial index is never left behind. Other versions are never touched here:
+     * the previously active version must stay searchable until the new one is activated (see deleteVersionsBelow).
      */
     async indexChunks(target: IndexTarget, chunks: AsyncIterable<IndexableChunk>): Promise<number> {
       const documentId = assertObjectId(target.documentId, 'documentId');
@@ -133,7 +133,6 @@ export function createVectorService(deps: VectorServiceDeps) {
           await guarded(() => table.add(rows as unknown as Record<string, unknown>[]));
           inserted += rows.length;
         }
-        await deleteRows(table, `documentId = '${documentId}' AND documentVersion != ${Number(target.version)}`);
       } catch (err) {
         await table.delete(thisVersion).catch((e: unknown) => logger.error(`Rollback of vectors failed for ${documentId}`, e));
         throw err;
@@ -141,6 +140,24 @@ export function createVectorService(deps: VectorServiceDeps) {
 
       await ensureIndexes(table, indexMinRows);
       return inserted;
+    },
+
+    /** Remove the vectors of exactly one version. No-op when the table does not exist yet. */
+    async deleteVersion(documentId: string, version: number): Promise<void> {
+      const id = assertObjectId(documentId, 'documentId');
+      await guarded(async () => {
+        const table = await store.getTable({ create: false });
+        if (table) await table.delete(`documentId = '${id}' AND documentVersion = ${Math.trunc(version)}`);
+      });
+    },
+
+    /** Remove vectors of versions OLDER than `keepVersion`; newer (possibly in-progress) versions are untouched. */
+    async deleteVersionsBelow(documentId: string, keepVersion: number): Promise<void> {
+      const id = assertObjectId(documentId, 'documentId');
+      await guarded(async () => {
+        const table = await store.getTable({ create: false });
+        if (table) await table.delete(`documentId = '${id}' AND documentVersion < ${Math.trunc(keepVersion)}`);
+      });
     },
 
     /** Remove every vector of a document (all versions). No-op when the table does not exist yet. */
