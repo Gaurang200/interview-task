@@ -1,8 +1,9 @@
 import type { Request, Response } from 'express';
+import { extractionService } from '../services/extraction.service';
 import { documentService } from '../services/document.service';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
-import type { ListDocumentsQuery } from '../validators/document.validator';
+import type { ListDocumentsQuery, ListPagesQuery } from '../validators/document.validator';
 
 const userIdOf = (req: Request) => {
   if (!req.user) throw new AppError('Authentication required', 401);
@@ -28,4 +29,19 @@ export const getDocument = asyncHandler(async (req: Request, res: Response) => {
 export const deleteDocument = asyncHandler(async (req: Request, res: Response) => {
   await documentService.delete(userIdOf(req), String(req.params.id));
   res.status(200).json({ success: true, message: 'Document deleted' });
+});
+
+export const extractDocument = asyncHandler(async (req: Request, res: Response) => {
+  const document = await extractionService.start(userIdOf(req), String(req.params.id));
+  res.status(202).json({ success: true, message: 'Extraction started', data: { document } });
+});
+
+export const listDocumentPages = asyncHandler(async (req: Request, res: Response) => {
+  const data = await extractionService.listPages(userIdOf(req), String(req.params.id), res.locals.query as ListPagesQuery);
+  res.status(200).json({ success: true, data });
+});
+
+export const getDocumentPage = asyncHandler(async (req: Request, res: Response) => {
+  const page = await extractionService.getPage(userIdOf(req), String(req.params.id), Number(req.params.pageNumber));
+  res.status(200).json({ success: true, data: { page } });
 });

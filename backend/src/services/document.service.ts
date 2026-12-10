@@ -1,6 +1,6 @@
 import fs from 'fs/promises';
 import { Types } from 'mongoose';
-import { DocumentModel, type DocumentDoc } from '../models';
+import { DocumentModel, DocumentPage, type DocumentDoc } from '../models';
 import type { ListDocumentsQuery } from '../validators/document.validator';
 import { AppError } from '../utils/AppError';
 import { removeStoredFile, resolveStoredPath } from '../utils/storage';
@@ -67,6 +67,8 @@ export const documentService = {
 
   async delete(userId: Types.ObjectId, id: string): Promise<void> {
     const doc = await findOwned(userId, id);
+    if (doc.status === 'PROCESSING') throw new AppError('Cannot delete a document while extraction is running', 409);
+    await DocumentPage.deleteMany({ documentId: doc._id });
     await doc.deleteOne();
     await removeStoredFile(doc.storedName);
   },

@@ -3,6 +3,7 @@ import { createApp } from './app';
 import { connectDatabase, disconnectDatabase } from './config/database';
 import { env } from './config/env';
 import { ensureStorageDir } from './utils/storage';
+import { extractionService } from './services/extraction.service';
 import { logger } from './utils/logger';
 
 let server: Server | undefined;
@@ -10,6 +11,7 @@ let server: Server | undefined;
 async function bootstrap(): Promise<void> {
   await ensureStorageDir();
   await connectDatabase();
+  await extractionService.recoverInterrupted();
   server = createApp().listen(env.PORT, () => {
     logger.info(`ViralLens API listening on port ${env.PORT} (${env.NODE_ENV})`);
   });

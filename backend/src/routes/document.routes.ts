@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import {
   deleteDocument,
+  extractDocument,
+  getDocumentPage,
+  listDocumentPages,
   getDocument,
   listDocuments,
   uploadDocument,
@@ -8,7 +11,7 @@ import {
 import { authenticate } from '../middleware/authenticate';
 import { uploadSingleFile } from '../middleware/upload';
 import { validate } from '../middleware/validate';
-import { documentIdSchema, listDocumentsSchema } from '../validators/document.validator';
+import { documentIdSchema, listDocumentsSchema, listPagesSchema, pageNumberSchema } from '../validators/document.validator';
 
 const router = Router();
 
@@ -18,6 +21,9 @@ router.use(authenticate);
 router.post('/upload', uploadSingleFile, uploadDocument);
 router.get('/', validate(listDocumentsSchema), listDocuments);
 router.get('/:id', validate(documentIdSchema), getDocument);
+router.post('/:id/extract', validate(documentIdSchema), extractDocument);
+router.get('/:id/pages', validate(listPagesSchema), listDocumentPages);
+router.get('/:id/pages/:pageNumber', validate(pageNumberSchema), getDocumentPage);
 router.delete('/:id', validate(documentIdSchema), deleteDocument);
 
 export default router;

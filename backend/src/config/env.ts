@@ -14,6 +14,8 @@ const envSchema = z.object({
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
   UPLOAD_DIR: z.string().default('storage/documents'),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(20),
+  MAX_PDF_PAGES: z.coerce.number().int().positive().default(2000),
+  EXTRACTION_TIMEOUT_MS: z.coerce.number().int().positive().default(300000),
   CORS_ORIGINS: z.string().default('http://localhost:3000'),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
