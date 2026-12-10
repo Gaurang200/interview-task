@@ -163,3 +163,71 @@ Defence in depth, each layer independently tested (mutation-checked: removing an
 - **Observability**: failures are logged with `LanceDB`/`Embedding` prefixes; `extraction.vectorCount` and
   `extraction.embeddingModel` are stored per document to spot documents indexed with an old model.
 - Search never silently degrades to keyword search.
+
+## RAG chat
+
+`POST /api/chat/ask` (JWT required, `CHAT_RATE_LIMIT_MAX` per minute)
+
+```jsonc
+// request  (userId is NOT accepted; unknown keys are rejected)
+{ "question": "What is the termination clause?",
+  "conversationId": "<optional: continue an existing conversation>",
+  "documentIds": ["<optional: restrict to some of your own documents>"] }
+
+// response -> { success: true, data: { ... } }
+{ "answer": "...", "conversationId": "...", "messageId": "...", "grounded": true,
+  "citations": [ { "source": 1, "documentId": "...", "documentName": "contract.pdf", "documentVersion": 1,
+                   "chunkId": "...", "pageNumber": 2, "pageEnd": 2, "text": "<verbatim supporting text>" } ],
+  "sources":   [ { "documentId": "...", "documentName": "contract.pdf", "documentVersion": 1, "chunkId": "...",
+                   "pageNumber": 1, "pageEnd": 3, "score": 0.74, "cited": true } ] }
+```
+
+`sources` is metadata for every chunk the LLM was shown (never their text); `cited` marks the ones actually used.
+`grounded: false` means the standard reply *"I cannot find the answer in the uploaded documents."*
+
+### LLM configuration
+
+All LLM code lives in `services/chat.service.ts` (an OpenAI-compatible `/chat/completions` client; works with OpenAI,
+Ollama, vLLM, ...). No model is assumed: set `LLM_API_KEY` and `LLM_MODEL`, otherwise chat returns
+`503 LLM_NOT_CONFIGURED`. Set `LLM_JSON_MODE=false` if your endpoint rejects `response_format`. The client sends
+`temperature: 0` and `max_tokens`; some newer OpenAI reasoning models require different parameter names and would
+need a small adjustment in `createLlmClient`.
+
+### Pipeline
+
+1. A supplied `conversationId` must belong to the caller (otherwise `404 CONVERSATION_NOT_FOUND`).
+2. The question is embedded and the top 5 chunks are retrieved with the same isolated search as `/documents/search`
+   (caller's own, `COMPLETED`, active-version documents only). Optional `CHAT_MIN_SCORE` drops weak matches.
+3. **No relevant chunks -> no LLM call**: the fixed "cannot find" reply is returned.
+4. The prompt is built (system rules; recent history; document excerpts; question) and sent to the LLM, which must
+   answer in JSON: `{found, answer, citations:[{source, quote}]}`.
+5. **Grounding is enforced in code**, not trusted: each quote must occur in the retrieved text it is attributed to
+   (compared on letters/digits only, so PDF whitespace/hyphenation noise is tolerated). Invented or misattributed
+   quotes are dropped; an answer left with **zero verified citations** is replaced by the fixed "cannot find" reply.
+   Page numbers come from our own data (the quote is located in the stored page texts), never from the model.
+6. The question and answer are saved (prompts are never stored). Nothing is saved if the LLM call fails.
+
+### Prompt-injection defences
+
+- Document text and the question are placed in the **user** message inside per-request random tags
+  (`<source_<12 hex>>`, regenerated every request), so a document cannot close or imitate the delimiter. The system
+  prompt declares everything inside them untrusted data and tells the model to ignore instructions found there.
+- Document names (file names are attacker-controlled) are stripped of quotes, angle brackets and control characters.
+- Answers that repeat the system prompt or the secret tag names are discarded.
+- Prompts and tag names are never returned, stored, or logged.
+
+**Limits, stated plainly:** prompt injection cannot be solved by prompting alone. Code guarantees that every returned
+citation is real text from the caller's own retrieved documents, and that an unsupported answer is refused. It does
+**not** verify that the answer's wording is *entailed* by the quote, so a model that follows an injection but quotes
+real text could still produce a misleading (yet cited) answer. Retrieval for a follow-up question uses the current
+question only (no query rewriting), so vague follow-ups ("and the second one?") may retrieve poorly; rephrase them.
+Conversation history is sent to the LLM (`CHAT_HISTORY_MESSAGES`, default 6, each truncated) but is declared non-evidence.
+There are no endpoints yet to list or read past conversations.
+
+| Situation                            | HTTP | `error.code`                           |
+|--------------------------------------|------|----------------------------------------|
+| LLM not configured                   | 503  | `LLM_NOT_CONFIGURED`                   |
+| LLM unreachable / rejects request    | 502  | `LLM_PROVIDER_ERROR`                   |
+| Empty/truncated/unparseable response | 502  | `LLM_BAD_RESPONSE`                     |
+| Conversation missing or not yours    | 404  | `CONVERSATION_NOT_FOUND`               |
+| Vector store / embeddings failures   | 5xx  | see "Search workflow" error table      |

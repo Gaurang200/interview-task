@@ -26,3 +26,12 @@ export const searchRateLimiter = rateLimit({
   legacyHeaders: false,
   message: { success: false, error: { message: 'Too many searches, please slow down.' } },
 });
+
+// Each question costs an embedding call plus an LLM call.
+export const chatRateLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: env.CHAT_RATE_LIMIT_MAX,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { success: false, error: { message: 'Too many questions, please slow down.' } },
+});
