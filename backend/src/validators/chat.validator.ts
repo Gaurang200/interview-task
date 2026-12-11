@@ -15,3 +15,5 @@ export const askSchema = {
 };
 
 export type AskBody = z.infer<typeof askSchema.body>;
+
+export const conversationIdSchema = { params: z.object({ id: objectId('conversation id') }) };

@@ -1,12 +1,15 @@
 import { Router } from 'express';
-import { ask } from '../controllers/chat.controller';
+import { ask, deleteConversation, getConversation, listConversations } from '../controllers/chat.controller';
 import { authenticate } from '../middleware/authenticate';
 import { chatRateLimiter } from '../middleware/rateLimiter';
 import { validate } from '../middleware/validate';
-import { askSchema } from '../validators/chat.validator';
+import { askSchema, conversationIdSchema } from '../validators/chat.validator';
 
 const router = Router();
 
 router.post('/ask', authenticate, chatRateLimiter, validate(askSchema), ask);
+router.get('/conversations', authenticate, listConversations);
+router.get('/conversations/:id', authenticate, validate(conversationIdSchema), getConversation);
+router.delete('/conversations/:id', authenticate, validate(conversationIdSchema), deleteConversation);
 
 export default router;

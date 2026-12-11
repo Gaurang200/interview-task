@@ -69,3 +69,40 @@ export interface DocumentList {
   total: number;
   totalPages: number;
 }
+
+export interface Citation {
+  documentId: string;
+  documentName: string;
+  documentVersion: number;
+  chunkId: string;
+  /** First page of the supporting passage. */
+  pageNumber: number;
+  /** Last page; equals pageNumber when the quote was located on a single page. */
+  pageEnd: number;
+  /** Verbatim text from the document that supports the answer. */
+  text: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  citations?: Citation[];
+  /** Assistant only: false means the documents did not contain the answer. */
+  grounded?: boolean;
+}
+
+export interface ChatAnswer {
+  answer: string;
+  conversationId: string;
+  messageId: string;
+  grounded: boolean;
+  citations: Citation[];
+}
+
+export interface Conversation {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+}
