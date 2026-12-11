@@ -25,3 +25,47 @@ export interface AuthPayload {
   user: User;
   accessToken: string;
 }
+
+export type DocumentStatus = 'UPLOADED' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+
+export interface DocumentExtraction {
+  pageCount?: number;
+  chunkCount?: number;
+  errorCode?: string;
+  errorMessage?: string;
+  warnings?: string[];
+}
+
+export interface DocumentVersion {
+  version: number;
+  originalName: string;
+  mimeType: string;
+  fileSize: number;
+  status: DocumentStatus;
+  extraction?: DocumentExtraction;
+  uploadedAt: string;
+  updatedAt: string;
+  isActive: boolean;
+}
+
+export interface DocumentItem {
+  id: string;
+  originalName: string;
+  /** Version currently used for answers; null until one finishes processing. */
+  activeVersion: number | null;
+  latestVersion: number;
+  createdAt: string;
+  updatedAt: string;
+  /** Status of the newest version. */
+  status: DocumentStatus;
+  active: DocumentVersion | null;
+  latest: DocumentVersion;
+}
+
+export interface DocumentList {
+  items: DocumentItem[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
