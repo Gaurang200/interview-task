@@ -6,8 +6,8 @@ export const metadata: Metadata = { title: 'Sign in' };
 export default function LoginPage() {
   return (
     <>
-      <h1 className="mb-1 text-xl font-semibold">Welcome back</h1>
-      <p className="mb-5 text-sm text-slate-500">Sign in to continue.</p>
+      <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Welcome back</h1>
+      <p className="mt-1.5 mb-8 text-sm text-slate-500">Sign in to your account to continue.</p>
       <LoginForm />
     </>
   );

@@ -6,8 +6,8 @@ export const metadata: Metadata = { title: 'Create account' };
 export default function RegisterPage() {
   return (
     <>
-      <h1 className="mb-1 text-xl font-semibold">Create your account</h1>
-      <p className="mb-5 text-sm text-slate-500">Start analysing your documents.</p>
+      <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Create your account</h1>
+      <p className="mt-1.5 mb-8 text-sm text-slate-500">Start analysing your documents in minutes.</p>
       <RegisterForm />
     </>
   );

@@ -39,3 +39,14 @@ export function getErrorMessage(error: unknown, fallback = 'Something went wrong
   }
   return error instanceof Error ? error.message : fallback;
 }
+
+/** Field-level validation errors returned by the API (`error.details`), keyed by field name. */
+export function getFieldErrors(error: unknown): Record<string, string> {
+  if (!axios.isAxiosError<ApiErrorBody>(error)) return {};
+  const out: Record<string, string> = {};
+  for (const d of error.response?.data?.error?.details ?? []) {
+    const field = d.path.split('.').pop();
+    if (field && !out[field]) out[field] = d.message;
+  }
+  return out;
+}
