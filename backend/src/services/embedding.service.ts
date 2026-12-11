@@ -43,7 +43,7 @@ export function createEmbeddingService(cfg: EmbeddingConfig): Embedder {
         res = await doFetch(`${cfg.baseUrl.replace(/\/+$/, '')}/embeddings`, {
           method: 'POST',
           headers: { 'content-type': 'application/json', authorization: `Bearer ${cfg.apiKey}` },
-          body: JSON.stringify({ model: cfg.model, input: batch, encoding_format: 'float' }),
+          body: JSON.stringify({ model: cfg.model, input: batch, dimensions: cfg.dimensions, encoding_format: 'float' }),
           signal: AbortSignal.timeout(cfg.timeoutMs),
         });
       } catch (err) {

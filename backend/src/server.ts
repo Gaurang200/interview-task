@@ -17,7 +17,7 @@ async function bootstrap(): Promise<void> {
   await extractionService.recoverInterrupted();
   maintenanceService.start(env.MAINTENANCE_INTERVAL_MS);
   server = createApp().listen(env.PORT, () => {
-    logger.info(`ViralLens API listening on port ${env.PORT} (${env.NODE_ENV})`);
+    logger.info(`API listening on port ${env.PORT} (${env.NODE_ENV})`);
   });
 }
 
